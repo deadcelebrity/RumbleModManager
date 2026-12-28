@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QListWidget, QPlainTextEdit, QListWidgetItem, QWidget,  QVBoxLayout, QPushButton, QFileDialog, QMessageBox, QLabel, QHBoxLayout
+from PySide6.QtWidgets import QApplication, QListWidget, QPlainTextEdit, QListWidgetItem, QWidget,  QVBoxLayout, QPushButton, QFileDialog, QMessageBox, QLabel, QHBoxLayout, QMenu, QInputDialog
 
 import json
 import os
@@ -17,23 +17,52 @@ import runpy
 
 HERE = Path(__file__).parent
 if len(sys.argv) == 3 and sys.argv[1] == "--insert":
+    import builtins, contextlib, ctypes, traceback
+    def ask(prompt):
+        answer = ctypes.windll.user32.MessageBoxW(None, prompt.replace("[Y/n]", ""), "Game files changed", 0x4 | 0x30 | 0x40000)
+        return "y" if answer == 6 else "n"
+    builtins.input = ask   
+    log_path = Path(os.getenv("APPDATA")) / "RumbleModManager" / "insert_log.txt"
+    sys.frozen = True
+    sys.executable = str(Path(sys.argv[2]) / "app.exe")
+    with open(log_path, "w", encoding="utf-8") as log, contextlib.redirect_stdout(log):
+        try:
+             runpy.run_path(str(HERE / "yumia_mod_insert_into_rdb.py"), run_name="__main__")
+        except Exception:
+            traceback.print_exc(file=log)
+            sys.exit(1)
+        sys.exit()
+        
+'''       
+if len(sys.argv) == 3 and sys.argv[1] == "--insert":
     sys.frozen = True
     sys.executable = str(Path(sys.argv[2]) / "app.exe")
     runpy.run_path(str(HERE / "yumia_mod_insert_into_rdb.py"), run_name="__main__")
-    sys.exit()
-VERSION = 0.2
+    sys.exit()'''
+VERSION = 0.3
 URL = "https://github.com/deadcelebrity/RumbleModManager"
 test_mods = HERE / "test_mods"
 app_data = Path(os.getenv("APPDATA"))
 RumbleModManager = app_data / "RumbleModManager"
 RumbleModManager.mkdir(exist_ok=True)
-release = test_mods
+#release = test_mods
 settings_file = RumbleModManager / "settings.json"
 
 
+#if settings_file.exists():
+#    settings = json.loads(settings_file.read_text())
+#    release = Path(settings["release"])
+#names = settings.setdefault("names", {})
+settings = {}
 if settings_file.exists():
-    data = json.loads(settings_file.read_text())
-    release = Path(data["release"])
+    settings = json.loads(settings_file.read_text())
+    release = Path(settings["release"])
+    name = settings.setdefault("names", {})
+
+def save_settings():
+    settings["release"] = str(release)
+    settings_file.write_text(json.dumps(settings))
+
     
 def find_mods(folder):
     names = []
@@ -64,7 +93,8 @@ def choose_folder():
     if not chosen:
         return
     release = Path(chosen)
-    settings_file.write_text(json.dumps({"release": str(release)}))
+    save_settings()
+    #settings_file.write_text(json.dumps({"release": str(release)}))
     path_label.setText(str(release))
     fill_list()
     
@@ -72,20 +102,29 @@ def fill_list():
     mod_list.blockSignals(True)
     mod_list.clear()
     for mod in find_mods(release):
-        item = QListWidgetItem(mod, mod_list)
+        item = QListWidgetItem(name.get(mod, mod), mod_list)
+        #item = QListWidgetItem(mod, mod_list)
         item.setCheckState(Qt.Checked)
+        item.setData(Qt.UserRole, mod)
     for mod in find_mods(release / "RMBL_disabled_mods"):
     #for mod in find_mods(release / RMBL_disabled_mods):
-        item = QListWidgetItem(mod, mod_list)
+        item = QListWidgetItem(name.get(mod, mod), mod_list)
+        #item = QListWidgetItem(mod, mod_list)
         item.setCheckState(Qt.Unchecked)
+        item.setData(Qt.UserRole, mod)
     mod_list.blockSignals(False)
     update_stats()
+    #for mod in find_mods(folder):
+     #   item = QListWidgetItem(rename.get(mod, mod), mod_list)
+      #  item.setData(Qt.UserRole, mod)
+        
+        
 def mod_clicked(item):
     if item.checkState() == Qt.Checked:
-        enable_mod(item.text(), release)
+        enable_mod(item.data(Qt.UserRole), release)
         state = "enabled"
     else:
-        disable_mod(item.text(), release)
+        disable_mod(item.data(Qt.UserRole), release)
         state = "disabled"
         print(item.text(), "Disabled")   
     if apply_mods():
@@ -153,6 +192,9 @@ def import_mods():
             write_log(f"{name} added, files updated.")
 
 def apply_mods():
+    restore_originals()
+    if not find_mods(release):
+        return True
     if not find_mods(release):
         restore_originals()
         return True
@@ -161,6 +203,10 @@ def apply_mods():
         command.append(__file__)
     command += ["--insert", str(release)]
     result = subprocess.run(command)
+    log_file = RumbleModManager / "insert_log.txt"
+    if log_file.exists():
+        for line in log_file.read_text(encoding="utf-8").splitlines():
+            write_log(line)
 #    for filename in ["yumia_mod_insert_into_rdb.py", "yumia_mod_lib.py"]:
 #        shutil.copy2(HERE / filename, release / filename)
 #     print("Running insert script in:", release)
@@ -186,13 +232,67 @@ def update_stats():
     stats_label.setText(f'{count} mods&nbsp;&nbsp;&nbsp;&nbsp;{megabytes:.1f} MB&nbsp;&nbsp;&nbsp;&nbsp;<a href="{URL}">v{VERSION}</a>')
     
     
-'''
+def show_menu(position):
+    item = mod_list.itemAt(position)
+    if not item:
+        return
+    menu = QMenu(window)
+    rename = menu.addAction("Rename...")
+    show = menu.addAction("Show mod in folder")
+    delete = menu.addAction("Delete")
+    choice = menu.exec(mod_list.viewport().mapToGlobal(position))
+    if choice == rename:
+        rename_mod(item)
+    elif choice == show:
+        show_files(item)
+    elif choice == delete:
+        delete_mod(item)
+    #if not item:
+    #    return
+    #menu = QMenu(window)
+        
+def rename_mod(item):
+    filename = item.data(Qt.UserRole)
+    new, good = QInputDialog.getText(window, "Rename", "New name:", text=item.text())
+    if not good:
+        return
+    name[filename] = new
+    save_settings()
+    fill_list()
+    
+def show_files(item):
+    filename = item.data(Qt.UserRole) + ".fdata"
+    if item.checkState() == Qt.Checked:
+        folder = release
+    else:
+        folder = release / "RMBL_disabled_mods"
+    subprocess.run(["explorer", "/select,", str(folder / filename)])
+        
+def delete_mod(item):
+    filename = item.data(Qt.UserRole)
+    mod_name = item.text()
+    answer = QMessageBox.question(window, "Delete mod", f"Delete {item.text()}? This is permanent.")
+    if answer != QMessageBox.Yes:
+        return
+    if item.checkState() == Qt.Checked:
+        folder = release
+    else:
+        folder = release / "RMBL_disabled_mods"
+    for ending in [".yumiamod.json", ".fdata"]:
+        (folder / (filename + ending)).unlink()
+    name.pop(filename, None)
+    save_settings()
+    fill_list()
+    if apply_mods():
+        write_log(f"{mod_name} deleted, files updated.")
+    
+''' 
 window = QWidget()
 page = QVBoxLayout(window)
 toolbar = QHBoxLayout()
 toolbar.addWidget(QLabel("Mods"))
 toolbar.addStretch()
-toolbar.addWidget(QPushButton("Help"))
+toolbar.addWidget(QPushButton(""))
 page.addLayout(toolbar)
 
 
@@ -254,6 +354,8 @@ page.addWidget(bottom_log)
 
 fill_list()
 mod_list.itemChanged.connect(mod_clicked)
+mod_list.setContextMenuPolicy(Qt.CustomContextMenu)
+mod_list.customContextMenuRequested.connect(show_menu)
 window.show()
 window.resize(1200, 640)
 app.exec()
