@@ -9,7 +9,6 @@ An Attack on Titan 3 mod manager for mods made with [eArmada8's fdata_tools](htt
 * Probably works with games that have similar file structures
 
 ## Planned Features
-* Graphic overhaul
 * Launch button
 * Mod ordering
 * Mod images and metadata
@@ -29,3 +28,7 @@ To set up, simply use the "*Choose release folder*" button and select your game'
 * Add mods with the respective button by choosing the folder that the mod's *.fdata* and *.yumiamod.json* reside in. This will add all mods within the folder to the mod list.
 * Enable/disable mods with their checkbox. Disabled mods are placed in *RMBL_disabled_mods* for safe keeping.
 * The "*Disable Mod*" button will disable all mods, and also restore the altered files to their original version.
+* Right-click to view mod files, rename, and delete mods.
+
+## Disclosure
+Because I am fairly new to Python, this project was largely learning new things. My main sources were YouTube, Stack Overflow, and other forums. In a small number of cases where I hit roadblocks, Google's AI overview provided direction. Every line was still written by myself, and nothing was ever fed into a LLM.
