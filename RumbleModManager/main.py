@@ -14,6 +14,8 @@ import subprocess
 import hashlib
 from datetime import datetime
 import runpy
+from PySide6.QtGui import QPixmap, QPainter, QColor, QIcon
+import ctypes
 
 HERE = Path(__file__).parent
 if len(sys.argv) == 3 and sys.argv[1] == "--insert":
@@ -39,8 +41,9 @@ if len(sys.argv) == 3 and sys.argv[1] == "--insert":
     sys.executable = str(Path(sys.argv[2]) / "app.exe")
     runpy.run_path(str(HERE / "yumia_mod_insert_into_rdb.py"), run_name="__main__")
     sys.exit()'''
-VERSION = 0.3
+VERSION = 1.0
 URL = "https://github.com/deadcelebrity/RumbleModManager"
+boxes =  """background: rgba(255, 255, 255, 110); color: black; border: 2px solid #ddba67;"""
 test_mods = HERE / "test_mods"
 app_data = Path(os.getenv("APPDATA"))
 RumbleModManager = app_data / "RumbleModManager"
@@ -79,6 +82,7 @@ def find_mods(folder):
 #print(mods)
 
 app = QApplication(sys.argv)
+app.setWindowIcon(QIcon(str(HERE / "icon.ico")))
 mod_list = QListWidget()
 bottom_log = QPlainTextEdit()
 bottom_log.setReadOnly(True)
@@ -97,6 +101,20 @@ def choose_folder():
     #settings_file.write_text(json.dumps({"release": str(release)}))
     path_label.setText(str(release))
     fill_list()
+    
+    
+def list_style():
+    folder = HERE.as_posix()
+    check_style = f"""QListWidget {{ {boxes} }}
+    QListWidget::indicator {{ width: 25px; height: 25px; }}
+    QListWidget::indicator:checked {{ image: url("{folder}/checked.png"); }}
+    QListWidget::indicator:unchecked {{ image: url("{folder}/unchecked.png"); }}
+    QListWidget {{ outline: 0; show-decoration-selected: 1; }}
+    QListWidget::item {{ border: none; padding: 2px; }}
+    QListWidget::item:hover {{ background: rgba(0, 0, 0, 10); }}
+    QListWidget::item:selected {{ background: rgba(218, 215, 206, 150); color: black; }}"""
+    mod_list.setStyleSheet(check_style)
+list_style()    
     
 def fill_list():
     mod_list.blockSignals(True)
@@ -129,6 +147,10 @@ def mod_clicked(item):
         print(item.text(), "Disabled")   
     if apply_mods():
         write_log(f" {item.text()} {state}, files updated.")
+    
+
+    
+    
     
 def disable_mod(name, folder):
     disabled = folder / "RMBL_disabled_mods" 
@@ -314,7 +336,14 @@ button.clicked.connect(disable_all)
 fill_list()
 '''
 
-window = QWidget()
+class BackgroundWindow(QWidget):
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.drawPixmap(self.rect(), QPixmap(str(HERE / "bg.png")))
+        painter.fillRect(self.rect(), QColor(255, 255, 255, 64))
+        
+
+window = BackgroundWindow()
 window.setWindowTitle("Rumble Mod Manager")
 page = QVBoxLayout(window)
 
@@ -351,11 +380,30 @@ bottom_row.addWidget(disableall_button)
 bottom_row.addStretch()
 page.addLayout(bottom_row)
 page.addWidget(bottom_log)
+bottom_log.setStyleSheet(boxes)
 
 fill_list()
 mod_list.itemChanged.connect(mod_clicked)
 mod_list.setContextMenuPolicy(Qt.CustomContextMenu)
 mod_list.customContextMenuRequested.connect(show_menu)
+#mod_list.setStyleSheet(boxes)
+#mod_list.setStyleSheet("""background: rgba(255, 255, 255, 128); color: black; border: 2px solid #ddba67;""")
 window.show()
-window.resize(1200, 640)
+window.setFixedSize(1200, 640)
 app.exec()
+
+
+
+
+
+
+
+
+
+
+
+
+
+'''
+python -m PyInstaller --onefile --windowed --name RumbleModManager --icon icon.ico --add-data "bg.png;." --add-data "icon.ico;." --add-data "checked.png;." --add-data "unchecked.png;." --add-data "yumia_mod_insert_into_rdb.py;." --hidden-import yumia_mod_lib --hidden-import glob main.py
+'''
