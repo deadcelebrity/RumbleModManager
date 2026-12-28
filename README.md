@@ -3,6 +3,7 @@ An Attack on Titan 3 mod manager for mods made with [eArmada8's fdata_tools](htt
 
 ## Features
 * Mod management
+* Mod renaming
 * Function log
 * Original file restoration
 * Probably works with games that have similar file structures
@@ -11,7 +12,6 @@ An Attack on Titan 3 mod manager for mods made with [eArmada8's fdata_tools](htt
 * Graphic overhaul
 * Launch button
 * Mod ordering
-* Mod renaming
 * Mod images and metadata
 * 1-Click Install support
 * Mod creation streamlining
